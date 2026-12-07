@@ -17,6 +17,43 @@ and restores selected files with explicit conflict handling.
 - Background operations with progress and cancellation.
 - Rotating application logs and plain-English error guidance.
 
+## Workflow
+
+```mermaid
+flowchart TD
+    User[User] --> UI[SafeSync desktop UI]
+    UI -->|Configure job or run backup| Service[Application service]
+    Service --> Scheduler[Scheduler or manual run]
+    Watcher[Optional file watcher] -. change event .-> Scheduler
+    Sources[Selected source folders] --> Backup[Backup engine]
+    Scheduler --> Backup
+    Backup --> Snapshots[Versioned folder or ZIP snapshot]
+    Snapshots --> Database[(SQLite history and file index)]
+    UI -->|Choose snapshot and files| Service
+    Service --> Restore[Restore engine]
+    Snapshots --> Restore
+    Restore --> Policy[Conflict policy: skip, keep both, or overwrite]
+    Policy --> Destination[Restore destination]
+    Service --> Settings[Settings store]
+    Settings --> Preferences[JSON preferences]
+```
+
+## Screenshots
+
+The screenshots below use synthetic sample files.
+
+### Dashboard
+
+![SafeSync dashboard showing backup status and recent activity](screenshots/dashboard.png)
+
+### Backup Jobs
+
+![SafeSync Backup Jobs screen](screenshots/backup-jobs.png)
+
+### Restore
+
+![SafeSync Restore screen showing a snapshot and selected files](screenshots/restore.png)
+
 ## Install and launch
 
 Use Python 3.10 or newer:
@@ -129,9 +166,3 @@ The UI smoke tests skip when no graphical display is available.
 
 SafeSync uses the MIT License. Replace `[Copyright holder]` in `LICENSE` with
 the copyright holder's name before distribution.
-
-## Screenshots
-
-- Dashboard: `screenshots/dashboard.png` (placeholder)
-- Backup Jobs: `screenshots/backup-jobs.png` (placeholder)
-- Restore: `screenshots/restore.png` (placeholder)
