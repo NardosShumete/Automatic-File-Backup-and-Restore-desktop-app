@@ -1,0 +1,2 @@
+"""SafeSync application package."""
+
