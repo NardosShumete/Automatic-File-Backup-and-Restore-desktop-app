@@ -13,6 +13,7 @@ from safesync.data.database import Job
 from safesync.ui import style
 from safesync.ui.components import (
     BaseView,
+    EmptyState,
     PageHeader,
     friendly_error,
     select_directory,
@@ -39,33 +40,76 @@ class JobsView(BaseView):
             self,
             "Backup Jobs",
             "Choose what to protect, where snapshots go, and when they run.",
-        ).grid(row=0, column=0, sticky="ew", padx=style.PAGE_PADDING, pady=(20, 14))
+        ).grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=style.PAGE_PADDING,
+            pady=(style.SPACE_LG, style.SPACE_SM),
+        )
 
-        body = ctk.CTkFrame(self, fg_color="transparent")
+        body = ctk.CTkFrame(self, fg_color=style.COLOR_TRANSPARENT)
         body.grid(row=1, column=0, sticky="nsew", padx=style.PAGE_PADDING)
         body.grid_columnconfigure(0, weight=2)
         body.grid_columnconfigure(1, weight=3)
         body.grid_rowconfigure(1, weight=1)
         self.grid_rowconfigure(1, weight=1)
 
-        ctk.CTkLabel(body, text="Your jobs", font=style.FONT_SECTION).grid(
-            row=0, column=0, sticky="w", pady=(0, 8)
+        ctk.CTkLabel(
+            body,
+            text="Your jobs",
+            font=style.FONT_HEADING,
+            text_color=style.COLOR_TEXT_PRIMARY,
+        ).grid(
+            row=0, column=0, sticky="w", pady=(0, style.SPACE_XS)
         )
-        self.job_list = ctk.CTkScrollableFrame(body, corner_radius=12)
-        self.job_list.grid(row=1, column=0, sticky="nsew", padx=(0, 12), pady=(0, 14))
+        self.job_list = ctk.CTkScrollableFrame(
+            body, **style.scrollable_card_style()
+        )
+        self.job_list.grid(
+            row=1,
+            column=0,
+            sticky="nsew",
+            padx=(0, style.SPACE_SM),
+            pady=(0, style.SPACE_SM),
+        )
 
-        self.form = ctk.CTkScrollableFrame(body, corner_radius=12)
-        self.form.grid(row=0, column=1, rowspan=2, sticky="nsew", pady=(0, 14))
+        self.form = ctk.CTkScrollableFrame(
+            body, **style.scrollable_card_style()
+        )
+        self.form.grid(
+            row=0,
+            column=1,
+            rowspan=2,
+            sticky="nsew",
+            pady=(0, style.SPACE_SM),
+        )
         self.form.grid_columnconfigure(0, weight=1)
-        form_header = ctk.CTkFrame(self.form, fg_color="transparent")
-        form_header.grid(row=0, column=0, sticky="ew", padx=18, pady=(16, 8))
+        form_header = ctk.CTkFrame(self.form, fg_color=style.COLOR_TRANSPARENT)
+        form_header.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=style.CARD_PADDING,
+            pady=(style.CARD_PADDING, style.SPACE_XS),
+        )
         form_header.grid_columnconfigure(0, weight=1)
-        self.form_title = ctk.CTkLabel(form_header, text="Create a job", font=style.FONT_SECTION)
+        self.form_title = ctk.CTkLabel(
+            form_header,
+            text="Create a job",
+            font=style.FONT_HEADING,
+            text_color=style.COLOR_TEXT_PRIMARY,
+        )
         self.form_title.grid(row=0, column=0, sticky="w")
         self.new_button = ctk.CTkButton(
-            form_header, text="New", width=64, command=self._new_job
+            form_header,
+            text="New",
+            width=72,
+            command=self._new_job,
+            **style.button_style("secondary"),
         )
         self.new_button.grid(row=0, column=1, sticky="e")
+        style.apply_button_state_style(self.new_button, "secondary")
         self.register_action(self.new_button)
 
         row = 1
@@ -79,22 +123,42 @@ class JobsView(BaseView):
             anchor="w",
             justify="left",
             wraplength=480,
-            text_color=style.COLOR_TEXT_MUTED,
+            text_color=style.COLOR_TEXT_SECONDARY,
         )
         self.source_summary.grid(
-            row=row + 1, column=0, sticky="ew", padx=18, pady=(4, 4)
+            row=row + 1,
+            column=0,
+            sticky="ew",
+            padx=style.CARD_PADDING,
+            pady=(style.SPACE_XS, style.SPACE_XS),
         )
         row += 2
-        source_actions = ctk.CTkFrame(self.form, fg_color="transparent")
-        source_actions.grid(row=row, column=0, sticky="w", padx=18, pady=(0, 8))
-        self.add_source_button = ctk.CTkButton(
-            source_actions, text="Add folder…", width=120, command=self._add_source
+        source_actions = ctk.CTkFrame(self.form, fg_color=style.COLOR_TRANSPARENT)
+        source_actions.grid(
+            row=row,
+            column=0,
+            sticky="w",
+            padx=style.CARD_PADDING,
+            pady=(0, style.SPACE_XS),
         )
-        self.add_source_button.pack(side="left", padx=(0, 8))
+        self.add_source_button = ctk.CTkButton(
+            source_actions,
+            text="Add folder...",
+            width=120,
+            command=self._add_source,
+            **style.button_style("secondary"),
+        )
+        self.add_source_button.pack(side="left", padx=(0, style.SPACE_XS))
         self.remove_source_button = ctk.CTkButton(
-            source_actions, text="Remove last", width=110, command=self._remove_source
+            source_actions,
+            text="Remove last",
+            width=110,
+            command=self._remove_source,
+            **style.button_style("secondary"),
         )
         self.remove_source_button.pack(side="left")
+        style.apply_button_state_style(self.add_source_button, "secondary")
+        style.apply_button_state_style(self.remove_source_button, "secondary")
         self.register_action(self.add_source_button)
         self.register_action(self.remove_source_button)
         row += 1
@@ -102,15 +166,23 @@ class JobsView(BaseView):
         destination_row = self._add_entry("Backup destination", row)
         self.destination_entry = destination_row
         row += 2
-        destination_actions = ctk.CTkFrame(self.form, fg_color="transparent")
-        destination_actions.grid(row=row, column=0, sticky="w", padx=18, pady=(0, 6))
+        destination_actions = ctk.CTkFrame(self.form, fg_color=style.COLOR_TRANSPARENT)
+        destination_actions.grid(
+            row=row,
+            column=0,
+            sticky="w",
+            padx=style.CARD_PADDING,
+            pady=(0, style.SPACE_XS),
+        )
         self.destination_button = ctk.CTkButton(
             destination_actions,
-            text="Choose destination…",
+            text="Choose destination...",
             width=160,
             command=self._choose_destination,
+            **style.button_style("secondary"),
         )
         self.destination_button.pack(side="left")
+        style.apply_button_state_style(self.destination_button, "secondary")
         self.register_action(self.destination_button)
         row += 1
 
@@ -119,38 +191,74 @@ class JobsView(BaseView):
             self.form,
             values=list(SCHEDULE_OPTIONS),
             command=self._schedule_changed,
+            **style.option_menu_style(),
         )
         self.schedule_menu.grid(
-            row=row + 1, column=0, sticky="ew", padx=18, pady=(4, 8)
+            row=row + 1,
+            column=0,
+            sticky="ew",
+            padx=style.CARD_PADDING,
+            pady=(style.SPACE_XS, style.SPACE_XS),
         )
         self.register_action(self.schedule_menu)
         row += 2
         self.schedule_hint = ctk.CTkLabel(
-            self.form, text="Schedule value", anchor="w", text_color=style.COLOR_TEXT_MUTED
+            self.form,
+            text="Schedule value",
+            anchor="w",
+            text_color=style.COLOR_TEXT_SECONDARY,
+            font=style.FONT_CAPTION,
         )
-        self.schedule_hint.grid(row=row, column=0, sticky="w", padx=18, pady=(0, 2))
-        self.schedule_entry = ctk.CTkEntry(self.form)
-        self.schedule_entry.grid(row=row + 1, column=0, sticky="ew", padx=18, pady=(0, 8))
+        self.schedule_hint.grid(
+            row=row,
+            column=0,
+            sticky="w",
+            padx=style.CARD_PADDING,
+            pady=(0, style.SPACE_XS),
+        )
+        self.schedule_entry = ctk.CTkEntry(self.form, **style.entry_style())
+        self.schedule_entry.grid(
+            row=row + 1,
+            column=0,
+            sticky="ew",
+            padx=style.CARD_PADDING,
+            pady=(0, style.SPACE_XS),
+        )
         self.register_action(self.schedule_entry)
         row += 2
 
-        options = ctk.CTkFrame(self.form, fg_color="transparent")
-        options.grid(row=row, column=0, sticky="ew", padx=18, pady=4)
+        options = ctk.CTkFrame(self.form, fg_color=style.COLOR_TRANSPARENT)
+        options.grid(
+            row=row,
+            column=0,
+            sticky="ew",
+            padx=style.CARD_PADDING,
+            pady=style.SPACE_XS,
+        )
         self.compress_var = tk.BooleanVar(value=False)
         self.compress_check = ctk.CTkCheckBox(
-            options, text="Compress snapshots (ZIP)", variable=self.compress_var
+            options,
+            text="Compress snapshots (ZIP)",
+            variable=self.compress_var,
+            **style.checkbox_style(),
         )
-        self.compress_check.pack(anchor="w", pady=5)
+        self.compress_check.pack(anchor="w", pady=style.SPACE_XS)
         self.watch_var = tk.BooleanVar(value=False)
         self.watch_check = ctk.CTkCheckBox(
-            options, text="Back up after file changes", variable=self.watch_var
+            options,
+            text="Back up after file changes",
+            variable=self.watch_var,
+            **style.checkbox_style(),
         )
-        self.watch_check.pack(anchor="w", pady=5)
+        self.watch_check.pack(anchor="w", pady=style.SPACE_XS)
         self.enabled_var = tk.BooleanVar(value=True)
         self.enabled_check = ctk.CTkCheckBox(
-            options, text="Job enabled", variable=self.enabled_var
+            options,
+            text="Job enabled",
+            variable=self.enabled_var,
+            **style.checkbox_style(),
         )
-        self.enabled_check.pack(anchor="w", pady=5)
+        self.enabled_check.pack(anchor="w", pady=style.SPACE_XS)
         for widget in (self.compress_check, self.watch_check, self.enabled_check):
             self.register_action(widget)
         row += 1
@@ -159,25 +267,46 @@ class JobsView(BaseView):
         self.retention_entry.insert(0, "10")
         row += 1
         self.error_label = ctk.CTkLabel(
-            self.form, text="", anchor="w", justify="left", text_color=style.COLOR_DANGER
+            self.form,
+            text="",
+            anchor="w",
+            justify="left",
+            text_color=style.COLOR_DANGER_TEXT,
+            font=style.FONT_CAPTION,
         )
-        self.error_label.grid(row=row, column=0, sticky="ew", padx=18, pady=(8, 2))
+        self.error_label.grid(
+            row=row,
+            column=0,
+            sticky="ew",
+            padx=style.CARD_PADDING,
+            pady=(style.SPACE_XS, 0),
+        )
         row += 1
-        footer = ctk.CTkFrame(self.form, fg_color="transparent")
-        footer.grid(row=row, column=0, sticky="ew", padx=18, pady=(8, 18))
-        self.save_button = ctk.CTkButton(
-            footer, text="Save job", command=self._save_job, height=38
+        footer = ctk.CTkFrame(self.form, fg_color=style.COLOR_TRANSPARENT)
+        footer.grid(
+            row=row,
+            column=0,
+            sticky="ew",
+            padx=style.CARD_PADDING,
+            pady=(style.SPACE_XS, style.CARD_PADDING),
         )
-        self.save_button.pack(side="left", padx=(0, 8))
+        self.save_button = ctk.CTkButton(
+            footer,
+            text="Save job",
+            command=self._save_job,
+            **style.button_style("primary"),
+        )
+        self.save_button.pack(anchor="w")
         self.delete_button = ctk.CTkButton(
             footer,
             text="Delete job",
-            fg_color=style.COLOR_DANGER,
-            hover_color="#B93A3A",
             command=self._delete_job,
             state="disabled",
+            **style.button_style("danger"),
         )
-        self.delete_button.pack(side="left")
+        self.delete_button.pack(anchor="w", pady=(style.SPACE_SM, 0))
+        style.apply_button_state_style(self.save_button, "primary")
+        style.apply_button_state_style(self.delete_button, "danger")
         self.register_action(self.save_button)
         self.register_action(self.delete_button)
 
@@ -190,17 +319,33 @@ class JobsView(BaseView):
     def set_busy(self, busy: bool) -> None:
         super().set_busy(busy)
         for button in self._job_buttons:
-            button.configure(state="disabled" if busy else "normal")
+            style.set_button_state(button, "disabled" if busy else "normal")
 
     def _add_label(self, text: str, row: int) -> None:
         ctk.CTkLabel(
-            self.form, text=text, anchor="w", font=style.FONT_BODY
-        ).grid(row=row, column=0, sticky="w", padx=18, pady=(12, 0))
+            self.form,
+            text=text,
+            anchor="w",
+            font=style.FONT_BODY,
+            text_color=style.COLOR_TEXT_PRIMARY,
+        ).grid(
+            row=row,
+            column=0,
+            sticky="w",
+            padx=style.CARD_PADDING,
+            pady=(style.SPACE_SM, 0),
+        )
 
     def _add_entry(self, label: str, row: int) -> ctk.CTkEntry:
         self._add_label(label, row)
-        entry = ctk.CTkEntry(self.form)
-        entry.grid(row=row + 1, column=0, sticky="ew", padx=18, pady=(4, 8))
+        entry = ctk.CTkEntry(self.form, **style.entry_style())
+        entry.grid(
+            row=row + 1,
+            column=0,
+            sticky="ew",
+            padx=style.CARD_PADDING,
+            pady=(style.SPACE_XS, style.SPACE_XS),
+        )
         self.register_action(entry)
         return entry
 
@@ -215,27 +360,29 @@ class JobsView(BaseView):
     def _show_jobs(self, jobs: list[Job]) -> None:
         for child in self.job_list.winfo_children():
             child.destroy()
+        for button in self._job_buttons:
+            self.unregister_action(button)
         self._job_buttons.clear()
         if not jobs:
-            ctk.CTkLabel(
+            EmptyState(
                 self.job_list,
-                text="No backup jobs yet.\nCreate one to get started.",
-                justify="left",
-                text_color=style.COLOR_TEXT_MUTED,
-            ).pack(anchor="w", padx=10, pady=14)
+                "No backup jobs yet. Create one to start protecting your files.",
+                "Create a job",
+                self._new_job,
+                owner=self,
+            ).pack(anchor="w")
             return
         for job in jobs:
             button = ctk.CTkButton(
                 self.job_list,
                 text=f"{job.name}\n{len(job.source_paths)} source folder(s)",
                 anchor="w",
-                height=56,
-                fg_color="transparent",
-                text_color=("gray10", "gray90"),
-                hover_color=style.COLOR_HOVER,
                 command=lambda selected=job: self._load_job(selected),
+                **style.button_style("secondary"),
             )
-            button.pack(fill="x", padx=4, pady=4)
+            style.apply_button_state_style(button, "secondary")
+            self.register_action(button)
+            button.pack(fill="x", padx=style.SPACE_XS, pady=style.SPACE_XS)
             self._job_buttons.append(button)
 
     def _load_job(self, job: Job) -> None:
@@ -262,7 +409,7 @@ class JobsView(BaseView):
         self.retention_entry.delete(0, "end")
         self.retention_entry.insert(0, str(job.retention_count))
         self.set_action_state(self.delete_button, "normal")
-        self.error_label.configure(text="", text_color=style.COLOR_TEXT_MUTED)
+        self.error_label.configure(text="", text_color=style.COLOR_TEXT_SECONDARY)
 
     def _new_job(self) -> None:
         self._editing_job = None
@@ -281,7 +428,7 @@ class JobsView(BaseView):
         self.retention_entry.delete(0, "end")
         self.retention_entry.insert(0, "10")
         self.set_action_state(self.delete_button, "disabled")
-        self.error_label.configure(text="", text_color=style.COLOR_TEXT_MUTED)
+        self.error_label.configure(text="", text_color=style.COLOR_TEXT_SECONDARY)
 
     def _add_source(self) -> None:
         path = select_directory(self, "Choose a source folder")
@@ -342,10 +489,10 @@ class JobsView(BaseView):
                     if isinstance(error, ValueError)
                     else friendly_error(error)
                 ),
-                text_color=style.COLOR_DANGER,
+                text_color=style.COLOR_DANGER_TEXT,
             )
             return
-        self.error_label.configure(text="", text_color=style.COLOR_TEXT_MUTED)
+        self.error_label.configure(text="", text_color=style.COLOR_TEXT_SECONDARY)
         job_id = None if self._editing_job is None else self._editing_job.id
         source_paths = tuple(self._source_paths)
         compress = self.compress_var.get()
@@ -373,7 +520,7 @@ class JobsView(BaseView):
         self._editing_job = job
         self.form_title.configure(text="Edit job")
         self.set_action_state(self.delete_button, "normal")
-        self.error_label.configure(text="Job saved.", text_color=style.COLOR_SUCCESS)
+        self.error_label.configure(text="Job saved.", text_color=style.COLOR_SUCCESS_TEXT)
         self.refresh()
 
     def _delete_job(self) -> None:
@@ -381,7 +528,7 @@ class JobsView(BaseView):
             return
         if not messagebox.askyesno(
             "Delete backup job?",
-            f"Delete “{self._editing_job.name}” and its history? "
+            f'Delete "{self._editing_job.name}" and its history? '
             "Existing snapshot files will remain on the backup drive.",
             parent=self,
         ):

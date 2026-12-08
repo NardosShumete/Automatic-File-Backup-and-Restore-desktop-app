@@ -7,7 +7,7 @@ import re
 import sqlite3
 import tkinter as tk
 from tkinter import filedialog
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 import customtkinter as ctk
 
@@ -23,7 +23,7 @@ class BaseView(ctk.CTkFrame):
 
     def __init__(self, parent: tk.Misc, app: SafeSyncApp) -> None:
         """Create a page and initialize its busy-state action list."""
-        super().__init__(parent, fg_color="transparent")
+        super().__init__(parent, fg_color=style.COLOR_TRANSPARENT)
         self.app = app
         self._action_states: dict[tk.Misc, str] = {}
         self._action_widgets: list[tk.Misc] = []
@@ -32,8 +32,11 @@ class BaseView(ctk.CTkFrame):
 
     def register_action(self, widget: tk.Misc) -> None:
         """Register a button or input that should be disabled during a task."""
+        if widget in self._action_states:
+            return
         self._action_states[widget] = str(widget.cget("state"))
         self._action_widgets.append(widget)
+        bind_focus_ring(widget)
         widget.bind(
             "<Tab>",
             lambda _event, current=widget: self.app.cycle_focus(current, 1),
@@ -45,16 +48,32 @@ class BaseView(ctk.CTkFrame):
             add="+",
         )
 
+    def unregister_action(self, widget: tk.Misc) -> None:
+        self._action_states.pop(widget, None)
+        if widget in self._action_widgets:
+            self._action_widgets.remove(widget)
+
     def set_action_state(self, widget: tk.Misc, state: str) -> None:
         """Set an action's idle state while respecting the current busy state."""
         self._action_states[widget] = state
-        widget.configure(state="disabled" if self._busy else state)
+        next_state = "disabled" if self._busy else state
+        if isinstance(widget, ctk.CTkButton):
+            style.set_button_state(widget, next_state)
+        else:
+            widget.configure(state=next_state)
 
     def set_busy(self, busy: bool) -> None:
         """Enable or disable registered actions while background work runs."""
         self._busy = busy
         for widget, state in tuple(self._action_states.items()):
-            widget.configure(state="disabled" if busy else state)
+            if not widget.winfo_exists():
+                self.unregister_action(widget)
+                continue
+            next_state = "disabled" if busy else state
+            if isinstance(widget, ctk.CTkButton):
+                style.set_button_state(widget, next_state)
+            else:
+                widget.configure(state=next_state)
 
     @property
     def action_widgets(self) -> tuple[tk.Misc, ...]:
@@ -67,18 +86,102 @@ class PageHeader(ctk.CTkFrame):
 
     def __init__(self, parent: tk.Misc, title: str, subtitle: str) -> None:
         """Render a page heading."""
-        super().__init__(parent, fg_color="transparent")
+        super().__init__(parent, fg_color=style.COLOR_TRANSPARENT)
         self.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(self, text=title, font=style.FONT_TITLE).grid(
+        ctk.CTkLabel(
+            self,
+            text=title,
+            font=style.FONT_TITLE,
+            text_color=style.COLOR_TEXT_PRIMARY,
+        ).grid(
             row=0, column=0, sticky="w"
         )
         ctk.CTkLabel(
             self,
             text=subtitle,
             font=style.FONT_BODY,
-            text_color=style.COLOR_TEXT_MUTED,
+            text_color=style.COLOR_TEXT_SECONDARY,
             justify="left",
-        ).grid(row=1, column=0, sticky="w", pady=(5, 0))
+        ).grid(row=1, column=0, sticky="w", pady=(style.SPACE_XS, 0))
+
+
+class EmptyState(ctk.CTkFrame):
+    """Compact list placeholder with an obvious next action."""
+
+    def __init__(
+        self,
+        parent: tk.Misc,
+        message: str,
+        action: str,
+        command: Callable[[], None],
+        owner: BaseView,
+    ) -> None:
+        super().__init__(parent, fg_color=style.COLOR_TRANSPARENT)
+        self.owner = owner
+        ctk.CTkLabel(
+            self,
+            text=message,
+            font=style.FONT_BODY,
+            text_color=style.COLOR_TEXT_SECONDARY,
+            justify="left",
+            wraplength=480,
+        ).pack(anchor="w", padx=style.SPACE_SM, pady=(style.SPACE_SM, style.SPACE_XS))
+        self.action_button = ctk.CTkButton(
+            self,
+            text=action,
+            command=command,
+            **style.button_style("secondary"),
+        )
+        style.apply_button_state_style(self.action_button, "secondary")
+        self.action_button.pack(anchor="w", padx=style.SPACE_SM, pady=(0, style.SPACE_SM))
+        owner.register_action(self.action_button)
+        self.bind("<Destroy>", self._unregister_action, add="+")
+
+    def _unregister_action(self, event: tk.Event) -> None:
+        if event.widget is self:
+            self.owner.unregister_action(self.action_button)
+
+    def destroy(self) -> None:
+        self.owner.unregister_action(self.action_button)
+        super().destroy()
+
+
+def bind_focus_ring(widget: tk.Misc) -> None:
+    """Show a high-contrast border while a keyboard action has focus."""
+    try:
+        original_width = widget.cget("border_width")
+        original_color = widget.cget("border_color")
+    except ValueError:
+        original_fill = widget.cget("fg_color")
+        original_text = widget.cget("text_color")
+        original_button = widget.cget("button_color")
+
+        def focus_in(_event: tk.Event) -> None:
+            widget.configure(
+                fg_color=style.COLOR_PRIMARY,
+                text_color=style.COLOR_ON_PRIMARY,
+                button_color=style.COLOR_PRIMARY,
+            )
+
+        def focus_out(_event: tk.Event) -> None:
+            widget.configure(
+                fg_color=original_fill,
+                text_color=original_text,
+                button_color=original_button,
+            )
+
+        widget.bind("<FocusIn>", focus_in, add="+")
+        widget.bind("<FocusOut>", focus_out, add="+")
+        return
+
+    def focus_in(_event: tk.Event) -> None:
+        widget.configure(border_width=2, border_color=style.COLOR_FOCUS)
+
+    def focus_out(_event: tk.Event) -> None:
+        widget.configure(border_width=original_width, border_color=original_color)
+
+    widget.bind("<FocusIn>", focus_in, add="+")
+    widget.bind("<FocusOut>", focus_out, add="+")
 
 
 class ProgressPanel(ctk.CTkFrame):
@@ -86,38 +189,58 @@ class ProgressPanel(ctk.CTkFrame):
 
     def __init__(self, parent: tk.Misc, app: SafeSyncApp) -> None:
         """Create a hidden progress panel."""
-        super().__init__(parent, corner_radius=12)
+        super().__init__(parent, **style.CARD_STYLE)
         self.app = app
         self.grid_columnconfigure(0, weight=1)
-        self.title = ctk.CTkLabel(self, text="", anchor="w", font=style.FONT_BODY)
-        self.title.grid(row=0, column=0, sticky="ew", padx=14, pady=(10, 0))
+        self.title = ctk.CTkLabel(
+            self,
+            text="",
+            anchor="w",
+            font=style.FONT_BODY,
+            text_color=style.COLOR_TEXT_PRIMARY,
+        )
+        self.title.grid(
+            row=0, column=0, sticky="ew", padx=style.CARD_PADDING, pady=(style.SPACE_SM, 0)
+        )
         self.current_file = ctk.CTkLabel(
             self,
             text="",
             anchor="w",
-            font=style.FONT_SMALL,
-            text_color=style.COLOR_TEXT_MUTED,
+            font=style.FONT_CAPTION,
+            text_color=style.COLOR_TEXT_SECONDARY,
         )
-        self.current_file.grid(row=1, column=0, sticky="ew", padx=14, pady=(2, 8))
-        self.progress = ctk.CTkProgressBar(self, mode="determinate")
-        self.progress.grid(row=0, column=1, rowspan=2, sticky="ew", padx=12)
+        self.current_file.grid(
+            row=1, column=0, sticky="ew", padx=style.CARD_PADDING, pady=(0, style.SPACE_XS)
+        )
+        self.progress = ctk.CTkProgressBar(
+            self,
+            mode="determinate",
+            fg_color=style.COLOR_BORDER,
+            progress_color=style.COLOR_PRIMARY,
+            border_color=style.COLOR_BORDER,
+            corner_radius=style.RADIUS_CONTROL,
+        )
+        self.progress.grid(
+            row=0, column=1, rowspan=2, sticky="ew", padx=style.SPACE_SM
+        )
         self.progress.set(0)
         self.cancel_button = ctk.CTkButton(
             self,
             text="Cancel",
-            width=84,
-            fg_color=style.COLOR_DANGER,
-            hover_color="#B93A3A",
             command=app.cancel_current_task,
+            **style.button_style("danger"),
         )
-        self.cancel_button.grid(row=0, column=2, rowspan=2, padx=(0, 12))
+        style.apply_button_state_style(self.cancel_button, "danger")
+        self.cancel_button.grid(
+            row=0, column=2, rowspan=2, padx=(0, style.SPACE_SM)
+        )
 
     def begin(self, label: str) -> None:
         """Show the progress panel for a newly started operation."""
         self.title.configure(text=label)
-        self.current_file.configure(text="Preparing…")
+        self.current_file.configure(text="Preparing...")
         self.progress.set(0)
-        self.cancel_button.configure(state="normal")
+        style.set_button_state(self.cancel_button, "normal")
         self.grid()
 
     def update_progress(self, progress: Progress) -> None:
