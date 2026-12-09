@@ -5,12 +5,53 @@ from __future__ import annotations
 import errno
 import logging
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
+from safesync.ui import components
 from safesync.ui.components import friendly_error, friendly_error_message
+from safesync.ui.jobs_view import JobsView
 from safesync.utils import logger as logger_utils
 from safesync.utils import paths
+
+
+class _FakeEntry:
+    def __init__(self, value: str) -> None:
+        self.value = value
+
+    def delete(self, _start: int, _end: str) -> None:
+        self.value = ""
+
+    def insert(self, _index: int, value: str) -> None:
+        self.value = value
+
+
+@pytest.mark.parametrize(
+    ("dialog_result", "expected_value"),
+    [
+        ("selected-folder", "selected-folder"),
+        ("", "existing-folder"),
+    ],
+)
+def test_job_destination_picker_updates_only_when_a_folder_is_selected(
+    dialog_result: str,
+    expected_value: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A selected directory updates the form; cancelling preserves its value."""
+    parent = SimpleNamespace(destination_entry=_FakeEntry("existing-folder"))
+    askdirectory = Mock(return_value=dialog_result)
+    monkeypatch.setattr(components.filedialog, "askdirectory", askdirectory)
+
+    JobsView._choose_destination(parent)
+
+    assert parent.destination_entry.value == expected_value
+    askdirectory.assert_called_once_with(
+        parent=parent,
+        title="Choose the backup destination",
+    )
 
 
 @pytest.mark.parametrize(

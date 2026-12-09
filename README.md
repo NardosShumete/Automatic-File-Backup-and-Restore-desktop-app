@@ -110,6 +110,11 @@ Logs rotate at 2 MiB and retain three older files.
 - PyInstaller builds are platform-specific; build on the operating system
   where the app will run.
 
+## Known limitations / verified on
+
+SafeSync has been built and smoke-tested on Windows 11 only so far. Linux and
+macOS builds have not yet been built or tested.
+
 ## Troubleshooting
 
 - **A folder or drive can't be found:** reconnect external storage and check

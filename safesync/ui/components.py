@@ -6,6 +6,7 @@ import errno
 import re
 import sqlite3
 import tkinter as tk
+from pathlib import Path
 from tkinter import filedialog
 from typing import TYPE_CHECKING, Callable
 
